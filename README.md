@@ -1,7 +1,9 @@
 # Color counter
 
 A Persian-first desktop calorie tracker built with Electron. The interface is
-right-to-left Persian with the Vazirmatn font embedded, so the core app works
+right-to-left Persian with the Vazirmatn font embedded, and one click on the EN button
+in the top bar switches the whole interface (food names, units and layout) to
+left-to-right English and back. The core app works
 without an internet connection.
 
 ## Features

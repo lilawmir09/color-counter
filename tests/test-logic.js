@@ -26,7 +26,7 @@ global.document = {
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]);
 const src = scripts[scripts.length - 1];
-eval(src + '\n;globalThis.__api={getState:()=>state,setState:v=>{state=v},getCache:()=>foodImgCache,BASE_FOODS}');
+eval(src + '\n;globalThis.__api={getState:()=>state,setState:v=>{state=v},getCache:()=>foodImgCache,BASE_FOODS,translateTextToEn,translateUnitLabel,I18N_EN,FOOD_EN_MAP}');
 const BASE_FOODS = __api.BASE_FOODS;
 const S = () => __api.getState();
 
@@ -250,6 +250,30 @@ const funcs = new Set([...src.matchAll(/function\s+([A-Za-z_$][\w$]*)/g)].map(m 
 const handlers = [...html.matchAll(/\son\w+="([A-Za-z_$][\w$]*)\(/g)].map(m => m[1]);
 eq('all inline handlers defined', handlers.filter(h => !funcs.has(h)), []);
 ok('app title is Color counter', html.includes('<title>Color counter</title>'));
+
+// ---------- Language toggle (FA <-> EN) ----------
+const tr = __api.translateTextToEn;
+eq('i18n nav dashboard', tr('داشبورد امروز'), "Today's dashboard");
+eq('i18n meal lunch', tr('ناهار'), 'Lunch');
+eq('i18n category iranian', tr('غذاهای ایرانی'), 'Iranian foods');
+eq('i18n goal maintain', tr('حفظ وزن'), 'Maintain weight');
+eq('i18n food name from RAW_FOODS en', tr(BASE_FOODS[0].name), BASE_FOODS[0].en);
+ok('i18n every base food has english name', BASE_FOODS.every(f => __api.FOOD_EN_MAP[f.name] === f.en && f.en));
+eq('i18n unit serving grams', __api.translateUnitLabel('پرس (۲۵۰ گرم)'), 'serving (250 g)');
+eq('i18n unit tbsp', __api.translateUnitLabel('قاشق غذاخوری (۱۵ گرم)'), 'tbsp (15 g)');
+eq('i18n unit glass', __api.translateUnitLabel('لیوان (۲۴۰ گرم)'), 'glass (240 g)');
+eq('i18n dynamic showing', tr('نمایش ۳۲ از ۲۹۰ مورد'), 'Showing 32 of 290 items');
+eq('i18n dynamic goal line', tr('هدف: حفظ وزن'), 'Goal: Maintain weight');
+eq('i18n dynamic empty meal', tr('هنوز غذایی برای شام ثبت نشده است'), 'Nothing logged for Dinner yet');
+eq('i18n dynamic per100', tr('۱۵۵ کالری در هر ۱۰۰ گرم'), '155 cal per 100 g');
+eq('i18n placeholder search', tr('جستجو (پیتزا، قورمه‌سبزی، سیب، سالمون...)'), 'Search (pizza, ghormeh sabzi, apple, salmon...)');
+ok('i18n no persian left in unit labels', BASE_FOODS.every(f => f.units.every(u => !/[\u0600-\u06FF]/.test(__api.translateUnitLabel(u.label)))));
+ok('i18n toggle button wired', html.includes('onclick="toggleLanguage()"') && html.includes('id="langToggleLabel"'));
+store['caloriyar_pro_v4'] = JSON.stringify({ lang: 'en' });
+loadState(); eq('lang en persists on load', S().lang, 'en');
+store['caloriyar_pro_v4'] = JSON.stringify({ lang: 'xx' });
+loadState(); eq('lang junk sanitized to fa', S().lang, 'fa');
+S().lang = 'fa';
 
 console.log(`\n${pass} pass ${fail} fail`);
 process.exit(fail ? 1 : 0);

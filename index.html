@@ -64,6 +64,16 @@
       overflow-x: hidden;
     }
 
+    html[lang="en"] * { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+    html[dir="ltr"] aside { right: auto; left: 0; border-left: 0; border-right: 1px solid rgba(0,0,0,0.06); }
+    html[dir="ltr"].dark aside { border-right-color: rgba(255,255,255,0.08); }
+    @media (min-width: 1024px) {
+      html[dir="ltr"] .lg\:mr-\[270px\] { margin-right: 0; margin-left: 270px; }
+    }
+    html[dir="ltr"] .text-right { text-align: left; }
+    html[dir="ltr"] input, html[dir="ltr"] textarea, html[dir="ltr"] select { text-align: left; }
+    html[dir="ltr"] input[type="number"] { text-align: center; }
+
     html.dark body {
       background-color: #000000;
       color: #F5F5F7;
@@ -273,6 +283,10 @@
             <button onclick="switchTab('foods')" class="flex items-center gap-1.5 px-4 sm:px-5 py-2.5 rounded-2xl bg-apple-blue hover:bg-blue-600 text-white text-xs sm:text-sm font-bold shadow-md shadow-blue-500/25 transition active:scale-95">
               <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.6" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
               <span>ثبت غذا</span>
+            </button>
+
+            <button onclick="toggleLanguage()" title="English / فارسی" class="h-10 px-3.5 rounded-2xl bg-white dark:bg-apple-darkCard border border-black/[0.06] dark:border-white/10 hover:border-apple-blue/40 flex items-center justify-center text-gray-700 dark:text-gray-200 text-xs font-extrabold shadow-apple transition active:scale-95">
+              <span id="langToggleLabel">EN</span>
             </button>
 
             <!-- دکمه تغییر حالت شب و روز در نوار بالایی (دسکتاپ و موبایل) -->
@@ -1687,7 +1701,8 @@
           { from: 'bot', text: 'سلام! 👋 من دستیار Color counter هستم. هر غذایی خوردید اینجا بنویسید (یا از دکمه‌های نمونه پایین استفاده کنید) تا بلافاصله کالری‌اش را حساب کنم و به داشبورد امروز اضافه کنم.', time: 'الان' }
         ]
       },
-      theme: 'light'
+      theme: 'light',
+      lang: 'fa'
     };
 
     let activeModalFood = null;
@@ -1862,6 +1877,7 @@
                 : def.telegram.chat
             };
             state.theme = parsed.theme === 'dark' ? 'dark' : 'light';
+            state.lang = parsed.lang === 'en' ? 'en' : 'fa';
             state.selectedCategory = CATEGORIES.some(c => c.id === parsed.selectedCategory) ? parsed.selectedCategory : 'all';
             state.activeTab = ['today', 'foods', 'builder', 'reports', 'telegram'].includes(parsed.activeTab) ? parsed.activeTab : 'today';
           }
@@ -1879,6 +1895,7 @@
       });
       recalculateProfileTargets(false);
       applyTheme();
+      applyLanguage();
     }
 
     // ۴. مدیریت حالت شب و روز (Apple Dark Mode)
@@ -1956,7 +1973,7 @@
 
       const parts = state.currentDate.split('-').map(Number);
       const dateObj = new Date(parts[0], parts[1] - 1, parts[2]);
-      const persianFull = new Intl.DateTimeFormat('fa-IR', { weekday: 'long', day: 'numeric', month: 'long' }).format(dateObj);
+      const persianFull = new Intl.DateTimeFormat(numLocale(), { weekday: 'long', day: 'numeric', month: 'long' }).format(dateObj);
 
       let mainLabel = persianFull;
       if (state.currentDate === today) mainLabel = 'امروز';
@@ -2146,11 +2163,11 @@
       }
 
       document.getElementById('remainingLabel').textContent = rem < 0 ? 'مازاد مصرف' : 'باقی‌مانده';
-      document.getElementById('remainingCalories').textContent = Math.abs(rem).toLocaleString('fa-IR');
-      document.getElementById('consumedCalories').textContent = consumed.toLocaleString('fa-IR');
-      document.getElementById('remainingBoxVal').textContent = Math.abs(rem).toLocaleString('fa-IR');
+      document.getElementById('remainingCalories').textContent = Math.abs(rem).toLocaleString(numLocale());
+      document.getElementById('consumedCalories').textContent = consumed.toLocaleString(numLocale());
+      document.getElementById('remainingBoxVal').textContent = Math.abs(rem).toLocaleString(numLocale());
       document.getElementById('remainingBoxVal').className = `text-xl sm:text-2xl font-black mt-1 block ${rem < 0 ? 'text-apple-red' : 'text-emerald-600 dark:text-emerald-400'}`;
-      document.getElementById('goalCaloriesDisplay').textContent = goalCal.toLocaleString('fa-IR');
+      document.getElementById('goalCaloriesDisplay').textContent = goalCal.toLocaleString(numLocale());
 
       // ویجت کوچک سایدبار
       const sideCircum = 138.23;
@@ -2160,8 +2177,8 @@
         sideRing.setAttribute('stroke', rem < 0 ? '#FF3B30' : '#34C759');
       }
       document.getElementById('sidebarCalPct').textContent = `${pct}%`;
-      document.getElementById('sidebarConsumed').textContent = consumed.toLocaleString('fa-IR');
-      document.getElementById('sidebarGoal').textContent = goalCal.toLocaleString('fa-IR');
+      document.getElementById('sidebarConsumed').textContent = consumed.toLocaleString(numLocale());
+      document.getElementById('sidebarGoal').textContent = goalCal.toLocaleString(numLocale());
 
       const goalName = GOAL_PRESETS.find(g => g.id === state.profile.goal)?.label || 'حفظ وزن';
       document.getElementById('sidebarGoalName').textContent = goalName;
@@ -2197,8 +2214,8 @@
       const waterPct = Math.min(100, Math.round((glasses / 8) * 100));
       document.getElementById('waterBadge').textContent = `${waterPct}%`;
       document.getElementById('waterVisualFill').style.height = `${waterPct}%`;
-      document.getElementById('waterCountBig').textContent = glasses.toLocaleString('fa-IR');
-      document.getElementById('waterLiters').textContent = (glasses * 250).toLocaleString('fa-IR');
+      document.getElementById('waterCountBig').textContent = glasses.toLocaleString(numLocale());
+      document.getElementById('waterLiters').textContent = (glasses * 250).toLocaleString(numLocale());
 
       // رندر ۴ کارت وعده‌های غذایی
       const mealsEl = document.getElementById('mealsContainer');
@@ -2213,7 +2230,7 @@
                 <span class="w-11 h-11 rounded-2xl bg-[#F5F5F7] dark:bg-apple-darkElevated flex items-center justify-center text-xl">${m.icon}</span>
                 <div>
                   <h3 class="text-base font-extrabold text-gray-900 dark:text-white">${m.label}</h3>
-                  <span class="text-xs font-bold text-gray-500 dark:text-gray-400">${mealCal.toLocaleString('fa-IR')} کیلوکالری</span>
+                  <span class="text-xs font-bold text-gray-500 dark:text-gray-400">${mealCal.toLocaleString(numLocale())} کیلوکالری</span>
                 </div>
               </div>
               <button onclick="openFoodBankForMeal('${m.id}')" class="px-3.5 py-2 rounded-xl bg-blue-500/10 hover:bg-apple-blue text-apple-blue hover:text-white text-xs font-bold transition active:scale-95">
@@ -2272,7 +2289,7 @@
     function renderFoodBank() {
       const allFoods = getAllFoods();
       const totalBadge = document.getElementById('totalFoodBadge');
-      if (totalBadge) totalBadge.textContent = `${allFoods.length.toLocaleString('fa-IR')} غذا و ماده غذایی`;
+      if (totalBadge) totalBadge.textContent = `${allFoods.length.toLocaleString(numLocale())} غذا و ماده غذایی`;
 
       document.getElementById('categoryFilters').innerHTML = CATEGORIES.map(cat => {
         const active = state.selectedCategory === cat.id;
@@ -2284,7 +2301,7 @@
               : 'bg-[#F5F5F7] dark:bg-apple-darkElevated text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700'
           }">
             <span>${cat.label}</span>
-            <span class="text-[10px] opacity-70">(${count.toLocaleString('fa-IR')})</span>
+            <span class="text-[10px] opacity-70">(${count.toLocaleString(numLocale())})</span>
           </button>
         `;
       }).join('');
@@ -2302,13 +2319,13 @@
       else if (sortBy === 'pro_desc') filtered = [...filtered].sort((a, b) => b.p - a.p);
 
       const visibleItems = filtered.slice(0, foodVisibleLimit);
-      document.getElementById('foodCountLabel').textContent = `نمایش ${visibleItems.length.toLocaleString('fa-IR')} از ${filtered.length.toLocaleString('fa-IR')} مورد`;
+      document.getElementById('foodCountLabel').textContent = `نمایش ${visibleItems.length.toLocaleString(numLocale())} از ${filtered.length.toLocaleString(numLocale())} مورد`;
 
       const loadMoreWrap = document.getElementById('loadMoreWrap');
       const remaining = filtered.length - visibleItems.length;
       if (remaining > 0) {
         loadMoreWrap.classList.remove('hidden');
-        document.getElementById('remainingFoodsCount').textContent = `(${remaining.toLocaleString('fa-IR')} مورد باقی‌مانده)`;
+        document.getElementById('remainingFoodsCount').textContent = `(${remaining.toLocaleString(numLocale())} مورد باقی‌مانده)`;
       } else {
         loadMoreWrap.classList.add('hidden');
       }
@@ -2820,10 +2837,10 @@
       toggleCustomGoalInputs();
 
       const { bmr, tdee, targetCal } = recalculateProfileTargets(false);
-      document.getElementById('resBMR').textContent = bmr.toLocaleString('fa-IR');
-      document.getElementById('resTDEE').textContent = tdee.toLocaleString('fa-IR');
-      document.getElementById('resTarget').textContent = targetCal.toLocaleString('fa-IR');
-      document.getElementById('weeklyGoalRef').textContent = targetCal.toLocaleString('fa-IR');
+      document.getElementById('resBMR').textContent = bmr.toLocaleString(numLocale());
+      document.getElementById('resTDEE').textContent = tdee.toLocaleString(numLocale());
+      document.getElementById('resTarget').textContent = targetCal.toLocaleString(numLocale());
+      document.getElementById('weeklyGoalRef').textContent = targetCal.toLocaleString(numLocale());
 
       const days = [];
       let sumCal = 0, activeDays = 0, sumP = 0, sumC = 0, sumF = 0;
@@ -2838,10 +2855,10 @@
 
         const parts = key.split('-').map(Number);
         const d = new Date(parts[0], parts[1] - 1, parts[2]);
-        days.push({ shortDay: new Intl.DateTimeFormat('fa-IR', { weekday: 'short' }).format(d), cal: Math.round(cal) });
+        days.push({ shortDay: new Intl.DateTimeFormat(numLocale(), { weekday: 'short' }).format(d), cal: Math.round(cal) });
       }
 
-      document.getElementById('weeklyAvgCalories').textContent = (activeDays ? Math.round(sumCal / activeDays) : 0).toLocaleString('fa-IR');
+      document.getElementById('weeklyAvgCalories').textContent = (activeDays ? Math.round(sumCal / activeDays) : 0).toLocaleString(numLocale());
       const maxVal = Math.max(targetCal * 1.25, ...days.map(d => d.cal), 500);
       const goalLinePct = Math.min(100, (targetCal / maxVal) * 100);
 
@@ -2972,7 +2989,7 @@
     }
 
     function processIncomingMealMessage(text) {
-      const nowTime = new Intl.DateTimeFormat('fa-IR', { hour: '2-digit', minute: '2-digit' }).format(new Date());
+      const nowTime = new Intl.DateTimeFormat(numLocale(), { hour: '2-digit', minute: '2-digit' }).format(new Date());
       state.telegram.chat.push({ from: 'user', text, time: nowTime });
 
       const items = parsePersianFoodText(text);
@@ -3108,6 +3125,383 @@
       state.telegram.chat = [{ from: 'bot', text: 'تاریخچه چت پاک شد. آماده ثبت پیام جدید هستم! ✨', time: 'الان' }];
       saveState();
       renderTelegramTab();
+    }
+
+
+    // ---------- Language toggle: Persian (RTL) <-> English (LTR) ----------
+    function numLocale() { return state.lang === 'en' ? 'en-US' : 'fa-IR'; }
+    const I18N_EN = {
+      'سلامت و تغذیه هوشمند': 'Smart health & nutrition',
+      'کالری امروز': "Today's calories",
+      'کالری روز انتخاب‌شده': 'Selected day calories',
+      'داشبورد امروز': "Today's dashboard",
+      'بانک غذاهای جهان': 'World food bank',
+      'سازنده هوشمند غذا': 'Smart food builder',
+      'اهداف و گزارش هفتگی': 'Goals & weekly report',
+      'اتصال بات تلگرام': 'Telegram bot',
+      'هدف فعلی': 'Current goal',
+      'حفظ وزن': 'Maintain weight',
+      'حالت شب (Dark)': 'Dark mode',
+      'حالت روز (Light)': 'Light mode',
+      'امروز': 'Today',
+      'دیروز': 'Yesterday',
+      'فردا': 'Tomorrow',
+      'الان': 'Now',
+      'تغییر سریع هدف': 'Quick goal change',
+      'ثبت غذا': 'Log food',
+      'باقی‌مانده': 'Remaining',
+      'مازاد مصرف': 'Over goal',
+      'کیلوکالری': 'kcal',
+      'مصرف‌شده': 'Consumed',
+      'کالری': 'calories',
+      'هدف روزانه ✎': 'Daily goal ✎',
+      'پروتئین': 'Protein',
+      'گرم': 'g',
+      'کربوهیدرات': 'Carbs',
+      'چربی سالم': 'Healthy fat',
+      'چربی': 'Fat',
+      'ردیاب آب روزانه': 'Daily water tracker',
+      'هدف پیشنهادی: ۸ لیوان (۲ لیتر)': 'Suggested goal: 8 glasses (2 L)',
+      'میلی‌لیتر': 'ml',
+      'از ۲۰۰۰ میلی‌لیتر': 'of 2000 ml',
+      'رژیم فعال شما': 'Your active plan',
+      'تغییر هدف': 'Change goal',
+      'بانک جامع تصویری غذاها': 'Complete visual food bank',
+      '۲۶۰+ غذا و ماده غذایی': '290+ foods & ingredients',
+      'کامل‌ترین مرجع فارسی و جهانی با مقادیر دقیق و علمی USDA': 'A complete Persian & world reference with precise USDA-based values',
+      'مرتب‌سازی: پیشنهادی': 'Sort: Recommended',
+      'کم‌ترین کالری': 'Lowest calories',
+      'بیشترین پروتئین': 'Highest protein',
+      'بیشترین کالری': 'Highest calories',
+      'در حال بارگذاری...': 'Loading...',
+      '+ ساخت غذای دلخواه جدید': '+ Create a custom food',
+      'نمایش غذاهای بیشتر': 'Show more foods',
+      'سازنده هوشمند غذای دلخواه': 'Smart custom food builder',
+      'مواد تشکیل‌دهنده را به فارسی بنویسید یا از لیست انتخاب کنید تا کالری و ماکروها خودکار محاسبه شوند': 'Write the ingredients or pick them from the list and calories and macros are calculated automatically',
+      'نام غذای ترکیبی': 'Custom food name',
+      'تعداد پرس خروجی': 'Number of servings',
+      'تحلیل هوشمند متن مواد تشکیل‌دهنده': 'Smart ingredient text analysis',
+      'نمونه املت': 'Omelette sample',
+      'نمونه رژیمی': 'Diet sample',
+      'تحلیل خودکار و افزودن مواد به لیست': 'Analyze & add ingredients',
+      'یا انتخاب دستی از بانک ۲۶۰+ ماده غذایی:': 'Or pick manually from 290+ ingredients:',
+      '+ افزودن': '+ Add',
+      'ارزش غذایی هر پرس': 'Nutrition per serving',
+      'وزن کل مواد:': 'Total ingredient weight:',
+      'پاک کردن لیست': 'Clear list',
+      'کالری هر پرس': 'Calories per serving',
+      'وعده غذایی (برای ثبت مستقیم در روز انتخاب‌شده)': 'Meal (to log directly on the selected day)',
+      'صبحانه': 'Breakfast',
+      'ناهار': 'Lunch',
+      'شام': 'Dinner',
+      'میان‌وعده': 'Snack',
+      'ذخیره در غذاهای من': 'Save to my foods',
+      'ذخیره و ثبت در روز انتخاب‌شده': 'Save & log on selected day',
+      'محاسبه‌گر علمی کالری و هدف': 'Scientific calorie & goal calculator',
+      'فرمول بالینی Mifflin-St Jeor با امکان تنظیم دستی کامل': 'Mifflin-St Jeor clinical formula with full manual control',
+      'آقا': 'Male',
+      'خانم': 'Female',
+      'سن (سال)': 'Age (years)',
+      'قد (cm)': 'Height (cm)',
+      'وزن (kg)': 'Weight (kg)',
+      'سطح فعالیت روزانه': 'Daily activity level',
+      'کم‌تحرک (کار پشت‌میزی، بدون ورزش)': 'Sedentary (desk job, no exercise)',
+      'فعالیت سبک (ورزش سبک ۱ تا ۳ روز در هفته)': 'Light activity (light exercise 1–3 days/week)',
+      'فعالیت متوسط (ورزش ۳ تا ۵ روز در هفته)': 'Moderate activity (exercise 3–5 days/week)',
+      'فعالیت زیاد (ورزش سنگین ۶ تا ۷ روز در هفته)': 'High activity (hard exercise 6–7 days/week)',
+      'بسیار پرتحرک (ورزشکار حرفه‌ای)': 'Very active (professional athlete)',
+      'نوع هدف': 'Goal type',
+      'کاهش وزن سریع (-۵۰۰ کالری)': 'Fast weight loss (-500 cal)',
+      'کاهش وزن ملایم (-۳۰۰ کالری)': 'Gentle weight loss (-300 cal)',
+      'حفظ وزن (برابر TDEE)': 'Maintain weight (= TDEE)',
+      'افزایش وزن (+۳۵۰ کالری)': 'Gain weight (+350 cal)',
+      'عضله‌سازی پاک (+۲۵۰ کالری، پروتئین بالا)': 'Lean muscle gain (+250 cal, high protein)',
+      'هدف دستی (تنظیم کالری و درصد ماکرو)': 'Custom goal (calories & macro %)',
+      'کالری هدف روزانه (دستی)': 'Daily calorie goal (manual)',
+      'پروتئین (%)': 'Protein (%)',
+      'کربوهیدرات (%)': 'Carbs (%)',
+      'چربی (%)': 'Fat (%)',
+      'ذخیره و محاسبه هدف روزانه': 'Save & calculate daily goal',
+      'BMR پایه': 'Base BMR',
+      'TDEE روزانه': 'Daily TDEE',
+      'هدف نهایی': 'Final goal',
+      'میانگین روزهای ثبت‌شده در ۷ روز اخیر': 'Average of logged days in the last 7 days',
+      'خط هدف روزانه': 'Daily goal line',
+      'روند مصرف کالری هفته': 'Weekly calorie trend',
+      'مقایسه هر روز نسبت به خط‌چین هدف': 'Each day compared with the dashed goal line',
+      '۷ روز اخیر': 'Last 7 days',
+      'نسبت هفته': 'Weekly split',
+      'ماکروها': 'Macros',
+      'ثبت خودکار غذا با ارسال پیام': 'Log food automatically by message',
+      'متصل نیست': 'Not connected',
+      'توکن بات تلگرام (Bot Token)': 'Telegram bot token',
+      'تست اتصال': 'Test connection',
+      'همگام‌سازی الان': 'Sync now',
+      'همگام‌سازی خودکار (هر ۵ ثانیه)': 'Auto-sync (every 5 seconds)',
+      'دریافت پیام و ارسال پاسخ تاییدیه': 'Receive messages & send confirmations',
+      'راهنمای اتصال در ۴ مرحله:': 'Connect in 4 steps:',
+      'در تلگرام به': 'On Telegram, message',
+      'پیام دهید و دستور': 'and send the command',
+      'را بفرستید.': '.',
+      'توکن دریافتی را در کادر بالا وارد کرده و روی': 'Enter the token you received above and tap',
+      'بزنید.': '.',
+      'همگام‌سازی خودکار را روشن کنید و کد جفت‌سازی': 'Turn on auto-sync and send the pairing code',
+      'را از تلگرام خودتان برای بات بفرستید تا فقط پیام‌های شما ثبت شود.': 'from your own Telegram to the bot so only your messages are logged.',
+      'از این پس هر غذایی خوردید برای بات پیام بفرستید تا خودکار وارد داشبورد امروز شود.': 'From now on, message the bot whatever you eat and it lands on today\'s dashboard automatically.',
+      'شبیه‌ساز چت بات Color counter': 'Color counter bot chat simulator',
+      'آنلاین • آماده ثبت فوری در داشبورد امروز': 'Online • ready to log instantly',
+      'پاک کردن چت': 'Clear chat',
+      'ناهار ۲۰۰ گرم جوجه‌کباب و ۱۵۰ گرم برنج': 'Lunch: 200 g joojeh kabab and 150 g rice',
+      'عصرونه یک سیب و ۳۰ گرم بادام': 'Snack: one apple and 30 g almonds',
+      'صبحانه ۲ تخم‌مرغ و سنگک': 'Breakfast: 2 eggs and sangak',
+      'ارسال': 'Send',
+      'بانک غذا': 'Foods',
+      'سازنده': 'Builder',
+      'گزارش': 'Reports',
+      'تلگرام': 'Telegram',
+      'نام غذا': 'Food name',
+      'انتخاب وعده غذایی': 'Choose a meal',
+      'مقدار': 'Amount',
+      'واحد اندازه‌گیری': 'Unit',
+      'افزودن به برنامه این روز': 'Add to this day',
+      'ذخیره تغییرات': 'Save changes',
+      'تغییر سریع هدف روزانه': 'Quick daily goal change',
+      'ذخیره شد': 'Saved',
+      'روز قبل': 'Previous day',
+      'روز بعد': 'Next day',
+      'انتخاب از تقویم': 'Pick from calendar',
+      'جستجوی سریع بین ۲۶۰+ غذای جهان، ایران و مواد اولیه...': 'Quick search among 290+ world & Iranian foods and ingredients...',
+      'تغییر حالت شب و روز': 'Toggle dark / light mode',
+      'جستجو (پیتزا، قورمه‌سبزی، سیب، سالمون...)': 'Search (pizza, ghormeh sabzi, apple, salmon...)',
+      'مثلاً: املت پنیر و اسفناج، ساندویچ مرغ رژیمی...': 'e.g. cheese & spinach omelette, diet chicken sandwich...',
+      'مثال: ۲ عدد تخم‌مرغ، ۳۰ گرم پنیر فتا، ۵۰ گرم اسفناج و یک قاشق روغن زیتون...': 'Example: 2 eggs, 30 g feta cheese, 50 g spinach and a spoon of olive oil...',
+      'پیام غذایی بنویسید (مثلاً: شام ۲ اسلایس پیتزا پپرونی خوردم)...': 'Write a food message (e.g. dinner: 2 slices of pepperoni pizza)...',
+      'همه غذاها': 'All foods',
+      'غذاهای ایرانی': 'Iranian foods',
+      'غذاهای معروف جهان': 'Famous world foods',
+      'گوشت، مرغ و دریایی': 'Meat, chicken & seafood',
+      'سبزیجات و سالادها': 'Vegetables & salads',
+      'میوه‌ها': 'Fruits',
+      'لبنیات': 'Dairy',
+      'غلات، نان و حبوبات': 'Grains, bread & legumes',
+      'مغزها، دانه‌ها و روغن‌ها': 'Nuts, seeds & oils',
+      'نوشیدنی و شیرینی': 'Drinks & sweets',
+      'غذاهای من': 'My foods',
+      'کاهش وزن سریع': 'Fast weight loss',
+      '-۵۰۰ کالری از TDEE': '-500 cal from TDEE',
+      'کاهش وزن ملایم': 'Gentle weight loss',
+      '-۳۰۰ کالری از TDEE': '-300 cal from TDEE',
+      'برابر با مصرف روزانه (TDEE)': 'Equal to daily burn (TDEE)',
+      'افزایش وزن': 'Gain weight',
+      '+۳۵۰ کالری به TDEE': '+350 cal to TDEE',
+      'عضله‌سازی پاک': 'Lean muscle gain',
+      '+۲۵۰ کالری با پروتئین بالا (۳۰٪)': '+250 cal with high protein (30%)',
+      'هدف دستی': 'Custom goal',
+      'تنظیم دقیق کالری و ماکروها': 'Fine-tune calories & macros',
+      'می‌توانید کالری و درصد ماکروها را دستی تنظیم کنید': 'You can set calories and macro percentages manually',
+      'هدف جدید': 'New goal',
+      'غذای دلخواه': 'Custom food',
+      'غذای دلخواه من': 'My custom food',
+      'حذف': 'Delete',
+      'غذایی با این نام پیدا نشد': 'No food found with this name',
+      'می‌توانید در سازنده هوشمند موادش را وارد کنید تا کالری‌اش محاسبه شود': 'Enter its ingredients in the smart builder to calculate its calories',
+      'ساخت غذای دلخواه': 'Create custom food',
+      'هنوز ماده‌ای اضافه نشده است': 'No ingredients added yet',
+      'ذخیره‌سازی انجام نشد حافظه برنامه پر است': 'Could not save, app storage is full',
+      'مقدار غذا را درست وارد کنید حداکثر پنج کیلوگرم': 'Enter a valid amount, maximum five kilograms',
+      'تغییرات با موفقیت ذخیره شد': 'Changes saved successfully',
+      'آیتم حذف شد': 'Item deleted',
+      'لطفاً مواد تشکیل‌دهنده را بنویسید': 'Please write the ingredients',
+      'این مواد قبلاً در لیست هستند': 'These ingredients are already in the list',
+      'ماده‌ای شناسایی نشد؛ نام مواد را ساده‌تر بنویسید': 'No ingredient recognized; write simpler ingredient names',
+      'ابتدا حداقل یک ماده اضافه کنید': 'Add at least one ingredient first',
+      'هدف روزانه با موفقیت به‌روزرسانی شد': 'Daily goal updated successfully',
+      'جفت شده ✓': 'Paired ✓',
+      'متوجه غذای داخل پیام نشدم 😅 لطفاً نام و مقدار را واضح‌تر بنویسید (مثلاً: ۲۰۰ گرم جوجه‌کباب و ۱۵۰ گرم برنج).': 'I could not spot a food in that message 😅 Please write the name and amount more clearly (e.g. 200 g joojeh kabab and 150 g rice).',
+      'لطفاً ابتدا توکن بات تلگرام را وارد کنید': 'Please enter the Telegram bot token first',
+      'توکن وارد شده معتبر نیست': 'The token entered is not valid',
+      'خطا در اتصال به سرور تلگرام (بررسی اینترنت)': 'Error connecting to Telegram (check your internet)',
+      'اول توکن بات را وارد و تست اتصال را بزنید': 'First enter the bot token and tap test connection',
+      'همگام‌سازی خودکار فعال شد': 'Auto-sync enabled',
+      'همگام‌سازی خودکار متوقف شد': 'Auto-sync stopped',
+      'ابتدا توکن بات را وارد کنید': 'Enter the bot token first',
+      'خطا در دریافت پیام‌ها': 'Error fetching messages',
+      'پیام جدیدی در تلگرام نیست': 'No new Telegram messages',
+      '✅ جفت‌سازی انجام شد. از این پس غذاهایتان را همین‌جا بنویسید تا در Color counter ثبت شود.': '✅ Pairing done. From now on write your foods here and they will be logged in Color counter.',
+      'خطا در ارتباط با تلگرام': 'Error communicating with Telegram',
+      'سلام! 👋 من دستیار Color counter هستم. هر غذایی خوردید اینجا بنویسید (یا از دکمه‌های نمونه پایین استفاده کنید) تا بلافاصله کالری‌اش را حساب کنم و به داشبورد امروز اضافه کنم.': 'Hi! 👋 I am your Color counter assistant. Write whatever you eat here (or use the sample buttons below) and I will calculate its calories and add it to today\'s dashboard right away.',
+      'تاریخچه چت پاک شد. آماده ثبت پیام جدید هستم! ✨': 'Chat history cleared. Ready for a new message! ✨',
+      'غذا': 'Food'
+    };
+    const I18N_UNITS = [
+      ['قاشق غذاخوری', 'tbsp'], ['قاشق چای‌خوری', 'tsp'], ['پرس کامل', 'full serving'],
+      ['پرس متوسط', 'medium serving'], ['کاسه کوچک', 'small bowl'], ['مشت کوچک', 'small handful'],
+      ['بسته کوچک', 'small pack'], ['قوطی کبریت', 'matchbox-size piece'], ['عدد متوسط', 'medium piece'],
+      ['عدد کامل', 'whole piece'], ['نصف لیوان', 'half glass'], ['نصف عدد', 'half piece'],
+      ['ست 6 عددی', 'set of 6'], ['کف دست', 'palm-size piece'], ['ساندویچ', 'sandwich'],
+      ['پرس', 'serving'], ['کاسه', 'bowl'], ['لیوان', 'glass'], ['فنجان', 'cup'],
+      ['سیخ', 'skewer'], ['برش', 'slice'], ['اسلایس', 'slice'], ['تکه', 'piece'],
+      ['قاچ', 'wedge'], ['عدد', 'piece'], ['فیله', 'fillet'], ['قوطی', 'can'],
+      ['بطری', 'bottle'], ['ورق', 'sheet'], ['ساقه', 'stalk'], ['اسکوپ', 'scoop'],
+      ['مربع', 'square'], ['شات', 'shot'], ['میلی‌لیتر', 'ml'], ['کیلوکالری', 'kcal'],
+      ['کالری', 'cal'], ['لیتر', 'L'], ['گرم', 'g']
+    ];
+    const FOOD_EN_MAP = {};
+    BASE_FOODS.forEach(f => { if (f.en) FOOD_EN_MAP[f.name] = f.en; });
+    const FOOD_FA_SORTED = Object.keys(FOOD_EN_MAP).sort((a, b) => b.length - a.length);
+
+    function faDigitsToEn(s) {
+      return String(s).replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d))
+        .replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/٪/g, '%').replace(/٫/g, '.');
+    }
+    function translateUnitLabel(s) {
+      let out = faDigitsToEn(s);
+      I18N_UNITS.forEach(([fa, en]) => { out = out.split(fa).join(en); });
+      return out;
+    }
+    function translateTextToEn(raw) {
+      if (!raw || !/[\u0600-\u06FF]/.test(raw)) return raw;
+      const lead = raw.match(/^\s*/)[0], trail = raw.match(/\s*$/)[0];
+      let s = raw.trim();
+      if (I18N_EN[s]) return lead + I18N_EN[s] + trail;
+      if (FOOD_EN_MAP[s]) return lead + FOOD_EN_MAP[s] + trail;
+      s = faDigitsToEn(s);
+      let m;
+      if ((m = s.match(/^هدف: (.+)$/))) return lead + 'Goal: ' + translateTextToEn(m[1]).trim() + trail;
+      if ((m = s.match(/^نمایش ([\d,]+) از ([\d,]+) مورد$/))) return lead + `Showing ${m[1]} of ${m[2]} items` + trail;
+      if ((m = s.match(/^\(([\d,]+) مورد باقی‌مانده\)$/))) return lead + `(${m[1]} more)` + trail;
+      if ((m = s.match(/^([\d,]+) غذا و ماده غذایی$/))) return lead + `${m[1]} foods & ingredients` + trail;
+      if ((m = s.match(/^هنوز غذایی برای (.+) ثبت نشده است$/))) return lead + `Nothing logged for ${translateTextToEn(m[1]).trim()} yet` + trail;
+      if ((m = s.match(/^([\d,]+) کالری در هر 100 گرم$/))) return lead + `${m[1]} cal per 100 g` + trail;
+      if ((m = s.match(/^هدف روزانه به «(.+)» تغییر یافت$/))) return lead + `Daily goal changed to "${translateTextToEn(m[1]).trim()}"` + trail;
+      if ((m = s.match(/^«(.+)» به برنامه این روز اضافه شد$/))) return lead + `"${translateTextToEn(m[1]).trim()}" added to this day` + trail;
+      if ((m = s.match(/^«(.+)» ذخیره و در روز انتخاب‌شده ثبت شد$/))) return lead + `"${translateTextToEn(m[1]).trim()}" saved and logged on the selected day` + trail;
+      if ((m = s.match(/^«(.+)» در غذاهای من ذخیره شد$/))) return lead + `"${translateTextToEn(m[1]).trim()}" saved to my foods` + trail;
+      if ((m = s.match(/^(\d+) ماده شناسایی و محاسبه شد$/))) return lead + `${m[1]} ingredients recognized and calculated` + trail;
+      if ((m = s.match(/^متصل: @(.+)$/))) return lead + `Connected: @${m[1]}` + trail;
+      if ((m = s.match(/^بات @(.+) با موفقیت متصل شد$/))) return lead + `Bot @${m[1]} connected successfully` + trail;
+      if ((m = s.match(/^([\d,]+) کالری در (.+) ثبت شد$/))) return lead + `${m[1]} cal logged for ${translateTextToEn(m[2]).trim()}` + trail;
+      // Generic pass: known food names, meals, units and macro letters inside longer text
+      let out = s;
+      FOOD_FA_SORTED.forEach(fa => { if (out.includes(fa)) out = out.split(fa).join(FOOD_EN_MAP[fa]); });
+      ['صبحانه', 'ناهار', 'شام', 'میان‌وعده', 'غذای دلخواه من', 'غذای دلخواه'].forEach(fa => {
+        if (out.includes(fa)) out = out.split(fa).join(I18N_EN[fa]);
+      });
+      out = out.replace(/✅ در وعده «([^»]+)» ثبت شد!/g, (a, meal) => `✅ Logged for ${translateTextToEn(meal).trim()}!`);
+      out = out.replace(/🔥 جمع این پیام:/g, '🔥 This message total:');
+      out = out.replace(/📊 باقی‌مانده امروز:/g, '📊 Remaining today:');
+      out = out.replace(/کالری مازاد/g, 'cal over');
+      out = out.replace(/در 100 گرم/g, 'per 100 g');
+      out = out.replace(/• پ /g, '• P ').replace(/\| ک /g, '| C ').replace(/\| چ /g, '| F ');
+      out = out.replace(/(^|\s)پ ([\d.]+g)/g, '$1P $2').replace(/(^|\s)ک ([\d.]+g)/g, '$1C $2').replace(/(^|\s)چ ([\d.]+g)/g, '$1F $2');
+      const dup = out.match(/^(.+) • per 100 g$/);
+      if (dup && Object.values(FOOD_EN_MAP).includes(dup[1])) out = 'per 100 g';
+      out = translateUnitLabel(out);
+      out = out.replace(/،/g, ',').replace(/؛/g, ';');
+      return lead + out + trail;
+    }
+
+    const i18nOriginals = new WeakMap();
+    const i18nApplied = new WeakMap();
+    const i18nTracked = new Set();
+    let i18nObserver = null;
+    let i18nBusy = false;
+
+    function translateNode(node) {
+      const cur = node.nodeValue;
+      if (i18nApplied.get(node) === cur) return;
+      i18nOriginals.set(node, cur);
+      i18nTracked.add(node);
+      const en = translateTextToEn(cur);
+      if (en !== cur) { node.nodeValue = en; i18nApplied.set(node, en); }
+    }
+    function translateAttrs(el) {
+      ['placeholder', 'title', 'aria-label'].forEach(attr => {
+        const cur = el.getAttribute && el.getAttribute(attr);
+        if (!cur) return;
+        let orig = i18nOriginals.get(el);
+        if (!orig) { orig = {}; i18nOriginals.set(el, orig); }
+        let applied = i18nApplied.get(el);
+        if (!applied) { applied = {}; i18nApplied.set(el, applied); }
+        if (applied[attr] === cur) return;
+        orig[attr] = cur;
+        i18nTracked.add(el);
+        const en = translateTextToEn(cur);
+        if (en !== cur) { el.setAttribute(attr, en); applied[attr] = en; }
+      });
+    }
+    function translateDOM(root) {
+      if (state.lang !== 'en' || typeof document === 'undefined' || !document.body) return;
+      i18nBusy = true;
+      try {
+        const scope = root && root.nodeType === 1 ? root : document.body;
+        if (scope === document.body || scope.querySelectorAll) {
+          scope.querySelectorAll('[placeholder],[title],[aria-label]').forEach(translateAttrs);
+          if (scope !== document.body) translateAttrs(scope);
+        }
+        if (document.createTreeWalker) {
+          const walker = document.createTreeWalker(scope, NodeFilter.SHOW_TEXT);
+          const nodes = [];
+          while (walker.nextNode()) nodes.push(walker.currentNode);
+          nodes.forEach(n => {
+            const tag = n.parentElement && n.parentElement.tagName;
+            if (tag !== 'SCRIPT' && tag !== 'STYLE') translateNode(n);
+          });
+        }
+      } finally { i18nBusy = false; }
+    }
+    function restoreDOM() {
+      i18nTracked.forEach(item => {
+        if (item.nodeType === 3) {
+          const orig = i18nOriginals.get(item);
+          if (typeof orig === 'string' && item.nodeValue === i18nApplied.get(item)) item.nodeValue = orig;
+        } else if (item.nodeType === 1) {
+          const orig = i18nOriginals.get(item) || {};
+          const applied = i18nApplied.get(item) || {};
+          Object.keys(orig).forEach(attr => {
+            if (item.getAttribute(attr) === applied[attr]) item.setAttribute(attr, orig[attr]);
+          });
+        }
+      });
+    }
+    function applyLanguage() {
+      const en = state.lang === 'en';
+      if (typeof document !== 'undefined' && document.documentElement) {
+        document.documentElement.lang = en ? 'en' : 'fa';
+        document.documentElement.dir = en ? 'ltr' : 'rtl';
+      }
+      const btn = typeof document !== 'undefined' && document.getElementById
+        ? document.getElementById('langToggleLabel') : null;
+      if (btn) btn.textContent = en ? 'فارسی' : 'EN';
+      if (en) {
+        translateDOM();
+        if (!i18nObserver && typeof MutationObserver !== 'undefined' && document.body) {
+          i18nObserver = new MutationObserver(mutations => {
+            if (i18nBusy || state.lang !== 'en') return;
+            mutations.forEach(mu => {
+              if (mu.type === 'characterData') translateNode(mu.target);
+              mu.addedNodes && mu.addedNodes.forEach(n => {
+                if (n.nodeType === 3) translateNode(n);
+                else if (n.nodeType === 1) translateDOM(n);
+              });
+            });
+          });
+          i18nObserver.observe(document.body, { childList: true, subtree: true, characterData: true });
+        }
+      } else {
+        restoreDOM();
+      }
+    }
+    function toggleLanguage() {
+      state.lang = state.lang === 'en' ? 'fa' : 'en';
+      saveState();
+      applyTheme();
+      renderDashboard();
+      renderFoodBank();
+      initBuilderTab();
+      renderReports();
+      renderTelegramTab();
+      applyLanguage();
     }
 
     // راه‌اندازی اولیه
