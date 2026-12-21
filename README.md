@@ -41,6 +41,15 @@ Your logs, profile and Telegram token are stored only in the app's local
 storage on your own device. There is no account and no server. Network access
 is used only for food photos and, if you enable it, your own Telegram bot.
 
+## Install (Windows)
+
+Download `Color-Counter-Setup-1.1.0.exe` from the
+[Releases](https://github.com/lilawmir09/color-counter/releases) page and
+run it. It installs with one click, puts a **Color counter** icon on your
+desktop, and opens the app. No zip to extract and nothing else to set up.
+Windows may show a SmartScreen warning because the installer is not code
+signed; choose **More info** then **Run anyway** if you trust this release.
+
 ## Run from source
 
 Requires Node.js.
