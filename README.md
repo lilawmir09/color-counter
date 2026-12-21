@@ -1,4 +1,4 @@
-# Color counter
+﻿# Color counter
 
 A Persian-first desktop calorie tracker built with Electron. The interface is
 right-to-left Persian with the Vazirmatn font embedded, and one click on the EN button
@@ -62,4 +62,11 @@ date handling, HTML escaping, and recovery from corrupted local storage.
 ## Notes
 
 Nutrition values are estimates for everyday tracking, not medical advice.
-This repository contains the source code only; no installer is published here.
+## Download (Windows)
+
+Download **Color-counter-windows-x64.zip** from the
+[latest release](https://github.com/lilawmir09/color-counter/releases/latest),
+extract the zip anywhere, and run **Color counter.exe**. No installation is
+needed. Windows may show a SmartScreen warning because the app is unsigned:
+click **More info**, then **Run anyway**.
+
